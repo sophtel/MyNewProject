@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Трекер Учеников</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        /* Контейнер для карточек */
+        #cards-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* Стили самой карточки */
+        .student-card {
+            background-color: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .student-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+
+        /* Левая часть: Аватарка */
+        .avatar-frame {
+            width: 60px;
+            height: 60px;
+            border: 2px solid #3498db;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            margin-right: 15px;
+        }
+
+        .avatar-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Центральная часть: Инфо */
+        .info-block {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .student-name {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .tasks-count {
+            font-size: 0.9em;
+            color: #7f8c8d;
+        }
+
+        /* Правая часть: Галочки */
+        .checkmarks-block {
+            font-size: 1.5em;
+            letter-spacing: 2px;
+            margin-left: 10px;
+        }
+
+        /* Сообщение об ошибке */
+        .error-message {
+            color: #e74c3c;
+            background: #fadbd8;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            max-width: 600px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Прогресс учеников</h1>
+
+    <div id="cards-container">
+        <!-- Сюда будут вставляться карточки -->
+    </div>
+
+    <script>
+        // Автоматическая загрузка при старте страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCSV('students.csv');
+        });
+
+        function loadCSV(filename) {
+            fetch(filename)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Файл не найден или заблокирован браузером');
+                    }
+                    return response.text();
+                })
+                .then(text => {
+                    parseCSV(text);
+                })
+                .catch(error => {
+                    console.error('Ошибка загрузки:', error);
+                    showError();
+                });
+        }
+
+        function showError() {
+            const container = document.getElementById('cards-container');
+            container.innerHTML = `
+                <div class="error-message">
+                    <h3>⚠️ Не удалось загрузить students.csv</h3>
+                    <p>Скорее всего, вы открыли файл напрямую (через file://), а не через сервер.</p>
+                    <p><strong>Решение:</strong> Используйте расширение "Live Server" в VS Code или запустите локальный сервер.</p>
+                    <p>Убедитесь, что файл <code>students.csv</code> лежит в той же папке, что и <code>index.html</code>.</p>
+                </div>
+            `;
+        }
+
+        function parseCSV(csvText) {
+            const container = document.getElementById('cards-container');
+            container.innerHTML = '';
+
+            const rows = csvText.split('\n');
+            
+            // Пропускаем заголовок, если он есть
+            let startIndex = 0;
+            if(rows[0].toLowerCase().includes('фио') || rows[0].toLowerCase().includes('name')) {
+                startIndex = 1;
+            }
+
+            for (let i = startIndex; i < rows.length; i++) {
+                const row = rows[i].trim();
+                if (!row) continue;
+
+                // Поддержка и запятых, и точек с запятой
+                const columns = row.split(/;|,/);
+
+                if (columns.length < 2) continue;
+
+                const name = columns[0].trim();
+                const tasks = parseInt(columns[1].trim()) || 0;
+                const avatarUrl = columns[2] ? columns[2].trim() : 'https://via.placeholder.com/60?text=User';
+
+                const checkmarksCount = Math.floor(tasks / 5);
+                let checkmarksHTML = '';
+                for(let k=0; k < checkmarksCount; k++) {
+                    checkmarksHTML += '✅';
+                }
+
+                if(checkmarksCount === 0) checkmarksHTML = '<span style="opacity:0.3">-</span>';
+
+                const cardHTML = `
+                    <div class="student-card">
+                        <div class="avatar-frame">
+                            <img src="${avatarUrl}" alt="Avatar" onerror="this.src='https://via.placeholder.com/60?text=Error'">
+                        </div>
+                        <div class="info-block">
+                            <div class="student-name">${name}</div>
+                            <div class="tasks-count">Выполнено заданий: ${tasks}</div>
+                        </div>
+                        <div class="checkmarks-block">
+                            ${checkmarksHTML}
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML += cardHTML;
+            }
+        }
+    </script>
+</body>
+</html>
